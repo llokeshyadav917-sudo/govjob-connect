@@ -1,6 +1,3 @@
-# JobSetu
-
-### Your Bridge to Government Careers
 
 # JobSetu
 
