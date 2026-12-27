@@ -13,4 +13,13 @@ const userSchema = new mongoose.Schema({
   }
 }, { timestamps: true });
 
+userSchema.index(
+  { role: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { role: 'admin' },
+    name: 'unique_admin_role'
+  }
+);
+
 export const User = mongoose.models.User || mongoose.model('User', userSchema);

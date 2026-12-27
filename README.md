@@ -37,3 +37,15 @@ The API listens on port 4000 by default. Liveness and readiness checks are avail
 - `npm run build` creates the production client bundle in `client/dist/`.
 
 Sensitive configuration belongs in environment variables, never in source control. Do not publish recruitment details until they have been checked against an official source.
+
+## First administrator bootstrap
+
+Create the first administrator locally using the CLI. Public registration cannot create administrator accounts, and there is no public HTTP endpoint for administrator creation.
+
+From the repository root, run:
+
+```sh
+npm run create-first-admin
+```
+
+The CLI reads configuration from `server/.env` and prompts for the administrator email and password with password input hidden. It never prints the password or password hash and refuses to create another administrator if one already exists. Database connections close after success or failure. Never expose or share passwords or other secrets, including in shell history or logs.

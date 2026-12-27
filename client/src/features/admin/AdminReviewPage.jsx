@@ -1,5 +1,7 @@
 import { useCallback, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { formatDate, formatState } from '../../lib/api.js';
+import { useAuth } from '../auth/AuthContext.jsx';
 
 const statuses = ['draft', 'pending_review', 'published', 'rejected', 'expired'];
 
@@ -156,7 +158,7 @@ function JobEditor({ job, saving, onCancel, onSave }) {
         <label>Organization<input name="organization" value={form.organization} onChange={update} maxLength="300" required /></label>
         <label>Department<input name="department" value={form.department} onChange={update} maxLength="300" /></label>
         <label>State
-          <select name="state" value={form.state} onChange={update}>
+          <select name="state" value={form.state} onChange={update} required>
             <option value="TS">Telangana</option>
             <option value="AP">Andhra Pradesh</option>
           </select>
@@ -189,7 +191,7 @@ function JobEditor({ job, saving, onCancel, onSave }) {
 }
 
 export default function AdminReviewPage() {
-  const [token, setToken] = useState('');
+  const { accessToken, user } = useAuth();
   const [status, setStatus] = useState('pending_review');
   const [jobs, setJobs] = useState([]);
   const [message, setMessage] = useState('');
@@ -199,17 +201,18 @@ export default function AdminReviewPage() {
   const [activeJob, setActiveJob] = useState(null);
   const [isCreating, setIsCreating] = useState(false);
   const [busyJobId, setBusyJobId] = useState('');
+  const isAdmin = user?.role === 'admin' && Boolean(accessToken);
 
-  const loadJobs = useCallback(async ({ clearMessage = true } = {}) => {
-    if (!token) {
-      setError('Enter an administrator access token.');
+  const loadJobs = useCallback(async ({ clearMessage = true, nextStatus = status } = {}) => {
+    if (!isAdmin) {
+      setError('Sign in with an administrator account to manage notifications.');
       return;
     }
     setLoading(true);
     setError('');
     if (clearMessage) setMessage('');
     try {
-      const result = await adminRequest(`/jobs?status=${status}&limit=100`, token);
+      const result = await adminRequest(`/jobs?status=${nextStatus}&limit=100`, accessToken);
       setJobs(result.data);
     } catch (loadError) {
       setError(loadError.message);
@@ -217,7 +220,7 @@ export default function AdminReviewPage() {
     } finally {
       setLoading(false);
     }
-  }, [status, token]);
+  }, [accessToken, isAdmin, status]);
 
   const saveJob = async (payload) => {
     setSaving(true);
@@ -225,13 +228,13 @@ export default function AdminReviewPage() {
     setMessage('');
     try {
       if (activeJob) {
-        await adminRequest(`/jobs/${encodeURIComponent(activeJob._id)}`, token, {
+        await adminRequest(`/jobs/${encodeURIComponent(activeJob._id)}`, accessToken, {
           method: 'PATCH',
           body: JSON.stringify(payload)
         });
         setMessage('Notification changes saved.');
       } else {
-        await adminRequest('/jobs', token, {
+        await adminRequest('/jobs', accessToken, {
           method: 'POST',
           body: JSON.stringify(payload)
         });
@@ -239,7 +242,8 @@ export default function AdminReviewPage() {
       }
       setActiveJob(null);
       setIsCreating(false);
-      await loadJobs({ clearMessage: false });
+      if (!activeJob) setStatus('draft');
+      await loadJobs({ clearMessage: false, nextStatus: activeJob ? status : 'draft' });
     } catch (saveError) {
       setError(saveError.message);
     } finally {
@@ -252,7 +256,7 @@ export default function AdminReviewPage() {
     setError('');
     setMessage('');
     try {
-      await adminRequest(`/jobs/${encodeURIComponent(jobId)}/${action}`, token, {
+      await adminRequest(`/jobs/${encodeURIComponent(jobId)}/${action}`, accessToken, {
         method: 'POST',
         body: JSON.stringify({})
       });
@@ -277,6 +281,19 @@ export default function AdminReviewPage() {
     setActiveJob(null);
   };
 
+  if (!isAdmin) {
+    return (
+      <section className="content-section admin-page" aria-labelledby="admin-heading">
+        <p className="eyebrow">Restricted management</p>
+        <h1 id="admin-heading">Job management</h1>
+        <div className="message-state" role="status">
+          <p>{user ? 'Administrator access is required to manage notifications.' : 'Sign in with your administrator account to manage notifications.'}</p>
+          {!user && <Link className="button button-primary" to="/login">Sign in</Link>}
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section className="content-section admin-page" aria-labelledby="admin-heading">
       <div className="admin-page-heading">
@@ -286,24 +303,16 @@ export default function AdminReviewPage() {
           <p className="section-intro">Manage notification records and review publication readiness.</p>
         </div>
         <button className="button button-primary" type="button" onClick={() => {
-          if (!token) {
-            setError('Enter an administrator access token before creating a notification.');
-            return;
-          }
           setActiveJob(null);
           setIsCreating(true);
           setError('');
           setMessage('');
         }}>
-          Create notification
+          Add New Job
         </button>
       </div>
       <p className="verification-note">Verify every detail against an official source before publishing. New records remain drafts until reviewed.</p>
       <div className="admin-controls">
-        <label>
-          Administrator access token
-          <input type="password" value={token} onChange={(event) => setToken(event.target.value)} autoComplete="off" />
-        </label>
         <label>
           Publication status
           <select value={status} onChange={(event) => setStatus(event.target.value)}>
@@ -382,7 +391,7 @@ export default function AdminReviewPage() {
           );
         })}
         {!loading && !jobs.length && !error && (
-          <p className="message-state">{token ? 'No notifications are loaded for this status. Select Load jobs to refresh.' : 'Enter an administrator token and load a status queue to review notifications.'}</p>
+          <p className="message-state">No notifications are loaded for this status. Select Load jobs to refresh.</p>
         )}
       </div>
     </section>

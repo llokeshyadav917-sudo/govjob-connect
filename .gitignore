@@ -5,3 +5,5 @@ server/coverage/
 .env.*
 !.env.example
 npm-debug.log*
+client/.vite/
+.code0/tasks/

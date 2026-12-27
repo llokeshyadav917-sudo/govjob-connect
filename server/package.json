@@ -6,7 +6,9 @@
     "dev": "nodemon src/server.js",
     "start": "node src/server.js",
     "worker": "node src/worker.js",
-    "test": "node --test"
+    "test": "node --test",
+    "bootstrap:admin": "node scripts/create-first-admin.js",
+    "create-first-admin": "node scripts/create-first-admin.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.2",

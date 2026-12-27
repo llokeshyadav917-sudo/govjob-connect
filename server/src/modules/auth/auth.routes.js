@@ -36,9 +36,9 @@ function refreshCookieOptions() {
   };
 }
 
-async function issueTokens(res, user) {
+async function issueTokens(res, user, SessionModel) {
   const refreshToken = createRefreshToken();
-  await RefreshSession.create({
+  await SessionModel.create({
     userId: user._id,
     tokenHash: hashRefreshToken(refreshToken),
     expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
@@ -72,7 +72,7 @@ export function createAuthRouter(UserModel = User, SessionModel = RefreshSession
       passwordHash: await hashPassword(parsed.data.password),
       role: 'user'
     });
-    res.status(201).json({ data: await issueTokens(res, user) });
+    res.status(201).json({ data: await issueTokens(res, user, SessionModel) });
   });
 
   router.post('/login', authLimiter, async (req, res) => {
@@ -83,7 +83,7 @@ export function createAuthRouter(UserModel = User, SessionModel = RefreshSession
     if (!user || !valid || user.status === 'disabled') {
       return res.status(401).json({ error: { code: 'INVALID_CREDENTIALS', message: 'Email or password is incorrect.' } });
     }
-    res.json({ data: await issueTokens(res, user) });
+    res.json({ data: await issueTokens(res, user, SessionModel) });
   });
 
   router.post('/refresh', async (req, res) => {
@@ -103,7 +103,7 @@ export function createAuthRouter(UserModel = User, SessionModel = RefreshSession
     }
     session.revokedAt = new Date();
     await session.save();
-    res.json({ data: await issueTokens(res, user) });
+    res.json({ data: await issueTokens(res, user, SessionModel) });
   });
 
   router.post('/logout', async (req, res) => {
